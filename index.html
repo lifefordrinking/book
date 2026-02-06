@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>我的书籍管理</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="page">
+    <header class="hero">
+      <div class="hero-left">
+        <p class="eyebrow">Local Library</p>
+        <h1>家中书籍收集梳理工具</h1>
+        <p class="sub">
+          记录书名、作者、ISBN/条形码，支持分类管理、批量操作。
+        </p>
+      </div>
+      <div class="hero-actions">
+        <button id="addBookOpen" class="primary">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          添加书籍
+        </button>
+        <button id="seedDemo" class="ghost">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg>
+          填充示例
+        </button>
+        <button id="exportData" class="ghost">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+          导出数据
+        </button>
+        <label class="ghost file-btn inline">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5"/><path d="M5 3h14"/></svg>
+          导入数据
+          <input id="importFile" type="file" accept="application/json" />
+        </label>
+      </div>
+    </header>
+
+    <section class="panel collapsible" data-open="true">
+      <div class="panel-head toggle" data-target="shelfSection">
+        <h2>书架视图</h2>
+        <div class="panel-actions">
+          <input id="shelfSearch" type="search" placeholder="搜索书名 / 作者 / ISBN" />
+          <select id="shelfFilter"></select>
+          <button class="ghost small" type="button" data-toggle="shelfSection">
+            <svg class="icon toggle-icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+            <span class="label">收起</span>
+          </button>
+        </div>
+      </div>
+      <div id="shelfSection" class="panel-body">
+        <div class="shelf-summary">
+          <span id="statSummary">总数 0 册 · 0 个分类</span>
+          <span id="statSelectedWrap" class="muted">· 已选 <span id="statSelected">0</span></span>
+        </div>
+        <div id="shelfGrid" class="shelf-grid"></div>
+        <div id="shelfEmpty" class="empty">暂无书籍，书架还是空的。</div>
+      </div>
+    </section>
+
+    <section class="panel collapsible mobile-collapsed" data-open="true" id="listPanel">
+      <div class="panel-head toggle" data-target="listSection">
+        <h2>书籍清单</h2>
+        <div class="panel-actions">
+          <input id="searchInput" type="search" placeholder="搜索书名 / 作者 / ISBN" />
+          <select id="filterCategory"></select>
+          <button id="bulkDelete" class="ghost danger">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M7 6l1 14h8l1-14"/></svg>
+            批量删除
+          </button>
+          <button id="bulkMove" class="ghost">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M4 17h10"/><path d="M14 7l6 5-6 5"/></svg>
+            批量移分类
+          </button>
+          <button class="ghost small" type="button" data-toggle="listSection">
+            <svg class="icon toggle-icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+            <span class="label">收起</span>
+          </button>
+        </div>
+      </div>
+      <div id="listSection" class="panel-body">
+        <div class="table-wrap">
+          <table>
+            <colgroup>
+              <col class="col-check">
+              <col class="col-cover">
+              <col class="col-title">
+              <col class="col-author">
+              <col class="col-isbn">
+              <col class="col-category">
+              <col class="col-note">
+              <col class="col-date">
+              <col class="col-actions">
+            </colgroup>
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="selectAll" /></th>
+                <th>封面</th>
+                <th>书名</th>
+                <th>作者</th>
+                <th>ISBN / 条形码</th>
+                <th>分类</th>
+                <th>备注</th>
+                <th>添加时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="bookTbody"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="empty">暂无数据，先添加一本书吧。</div>
+      </div>
+    </section>
+  </div>
+
+  <div id="moveModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content">
+      <h3>批量移动分类</h3>
+      <p>将已选书籍移动到：</p>
+      <input id="moveCategoryInput" list="categoryList" placeholder="例如：工具书" />
+      <div class="modal-actions">
+        <button id="moveCancel" class="ghost">取消</button>
+        <button id="moveConfirm" class="primary">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M4 17h10"/><path d="M14 7l6 5-6 5"/></svg>
+          确认移动
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content wide">
+      <h3>编辑书籍</h3>
+      <div class="cover-preview center" id="editCoverBox">
+        <div class="book-cover" id="editCoverPreview">无封面</div>
+        <button id="removeCover" class="ghost small danger" type="button">移除封面</button>
+      </div>
+      <form id="editForm" class="form-grid" autocomplete="off">
+        <label>
+          <span>书名</span>
+          <input type="text" name="title" required />
+        </label>
+        <label>
+          <span>作者</span>
+          <input type="text" name="author" required />
+        </label>
+        <label>
+          <span>ISBN / 条形码</span>
+          <input type="text" name="isbn" />
+        </label>
+        <label>
+          <span>分类 / 文件夹</span>
+          <div class="inline-field">
+            <select name="categorySelect" id="categorySelectEdit"></select>
+            <button id="addCategoryEdit" class="ghost small" type="button">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              新增分类
+            </button>
+          </div>
+        </label>
+        <label>
+          <span>封面图</span>
+          <input type="file" name="cover" accept="image/*" />
+          <span class="help">手机端可选拍照 / 相册 / 文件</span>
+        </label>
+        <label class="wide">
+          <span>备注</span>
+          <input type="text" name="note" />
+        </label>
+        <div class="modal-actions wide">
+          <button id="editCancel" class="ghost" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6l-12 12"/></svg>
+            取消
+          </button>
+          <button class="primary" type="submit">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>
+            保存
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="addModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-content wide">
+      <h3>添加书籍</h3>
+      <form id="addForm" class="form-grid" autocomplete="off">
+        <label>
+          <span>书名</span>
+          <input type="text" name="title" required placeholder="例如：人类简史" />
+        </label>
+        <label>
+          <span>作者</span>
+          <input type="text" name="author" required placeholder="例如：尤瓦尔·赫拉利" />
+        </label>
+        <label>
+          <span>ISBN / 条形码</span>
+          <input type="text" name="isbn" placeholder="例如：9787508684032" />
+        </label>
+        <label>
+          <span>分类 / 文件夹</span>
+          <div class="inline-field">
+            <select name="categorySelect" id="categorySelectAdd"></select>
+            <button id="addCategoryAdd" class="ghost small" type="button">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              新增分类
+            </button>
+          </div>
+        </label>
+        <label>
+          <span>封面图</span>
+          <input type="file" name="cover" accept="image/*" />
+          <span class="help">手机端可选拍照 / 相册 / 文件</span>
+        </label>
+        <label class="wide">
+          <span>备注</span>
+          <input type="text" name="note" placeholder="可选" />
+        </label>
+        <div class="modal-actions wide">
+          <button id="addCancel" class="ghost" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6l-12 12"/></svg>
+            取消
+          </button>
+          <button class="primary" type="submit">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            添加书籍
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <span>© 2026 YANGBIN. Crafted with Codex.</span>
+  </footer>
+
+  <button id="themeToggle" class="ghost icon-only floating-toggle" type="button" title="切换主题" aria-label="切换主题"></button>
+
+  <script src="app.js"></script>
+</body>
+</html>
